@@ -7,7 +7,7 @@ import XCTest
 final class ReleaseRegressionTests: XCTestCase {
     private let storyboard = UIStoryboard(name: "Main", bundle: nil)
     private static let existingAccount = UserFirebaseManager.DeletionRecovery(
-        reload: { $0(nil) }, signOut: { XCTFail("帳號還在，不應登出") }
+        reload: { $0(nil) }, signOut: { XCTFail("帳號還在，不應登出") }, waitForPendingWrites: { $0(nil) }
     )
 
     private func showEditor() throws -> (UIWindow, EditProfileViewController) {
@@ -157,7 +157,7 @@ final class ReleaseRegressionTests: XCTestCase {
         manager.userData = UserModel(id: "test", name: "Tester", email: "", image: "", blockedUser: [])
         var signedOut = false
         let recovery = UserFirebaseManager.DeletionRecovery(
-            reload: { _ in XCTFail("已知帳號不存在") }, signOut: { signedOut = true }
+            reload: { _ in XCTFail("已知帳號不存在") }, signOut: { signedOut = true }, waitForPendingWrites: { $0(nil) }
         )
         let result = await manager.deleteAccount(
             lastSignInDate: Date(), recovery: recovery, deleteDocument: {
@@ -198,7 +198,7 @@ final class ReleaseRegressionTests: XCTestCase {
         let recovery = UserFirebaseManager.DeletionRecovery(reload: { completion in
             calls.append("reload")
             reload(completion)
-        }, signOut: { calls.append("signOut") })
+        }, signOut: { calls.append("signOut") }, waitForPendingWrites: { $0(nil) })
         editor.performDeletion = { [original, weak editor] in
             await UserFirebaseManager().deleteAccount(
                 lastSignInDate: Date(), recovery: recovery, deleteDocument: { original },

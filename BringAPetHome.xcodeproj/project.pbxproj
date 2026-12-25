@@ -75,6 +75,7 @@
 		A11A1C002026111800000001 /* UniversalLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A1C002026111800000002 /* UniversalLinkTests.swift */; };
 		C1B20B002026111800000001 /* HomeBrowsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B20B002026111800000002 /* HomeBrowsingTests.swift */; };
 		C1B21B002026122500000001 /* ReleaseRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B21B002026122500000002 /* ReleaseRegressionTests.swift */; };
+		C1B21D002026122500000001 /* AccountDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B21D002026122500000002 /* AccountDeletionTests.swift */; };
 		A1B2C3D4E5F60718293A4B51 /* ImageUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B52 /* ImageUploader.swift */; };
 /* End PBXBuildFile section */
 
@@ -151,6 +152,7 @@
 		A11A1C002026111800000002 /* UniversalLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UniversalLinkTests.swift; sourceTree = "<group>"; };
 		C1B20B002026111800000002 /* HomeBrowsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeBrowsingTests.swift; sourceTree = "<group>"; };
 		C1B21B002026122500000002 /* ReleaseRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseRegressionTests.swift; sourceTree = "<group>"; };
+		C1B21D002026122500000002 /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B52 /* ImageUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageUploader.swift; sourceTree = "<group>"; };
 		BCDA673CFDD84E2E83F93EA9 /* MainTabBarController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainTabBarController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -261,6 +263,7 @@
 				A11A1C002026111800000002 /* UniversalLinkTests.swift */,
 				C1B20B002026111800000002 /* HomeBrowsingTests.swift */,
 				C1B21B002026122500000002 /* ReleaseRegressionTests.swift */,
+				C1B21D002026122500000002 /* AccountDeletionTests.swift */,
 			);
 			path = BringAPetHomeTests;
 			sourceTree = "<group>";
@@ -605,6 +608,7 @@
 				A11A1C002026111800000001 /* UniversalLinkTests.swift in Sources */,
 				C1B20B002026111800000001 /* HomeBrowsingTests.swift in Sources */,
 				C1B21B002026122500000001 /* ReleaseRegressionTests.swift in Sources */,
+				C1B21D002026122500000001 /* AccountDeletionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -171,11 +171,11 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
         case .deleted:
             window.rootViewController = storyboard?.instantiateViewController(withIdentifier: "MainTabBarController")
         case .requiresRecentLogin:
-            showDeletionFailure("請先登出再登入，然後重新刪除帳號。")
+            showDeletionFailure("請先登出再登入，然後重新刪除帳號。", in: window)
         case .failed:
-            showDeletionFailure("請稍後再試。")
+            showDeletionFailure("請稍後再試。", in: window)
         case .restoreFailed:
-            showDeletionFailure("帳號仍在，尚無法確認個人資料是否已還原。請確認網路連線後再試。")
+            showDeletionFailure("帳號仍在，尚無法確認個人資料是否已還原。請確認網路連線後再試。", in: window)
         }
     }
 
@@ -214,14 +214,31 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
         deletionTask = .invalid
     }
 
-    private func showDeletionFailure(_ message: String) {
+    private func showDeletionFailure(_ message: String, in window: UIWindow) {
         let alert = UIAlertController(title: "帳號刪除失敗", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "確定", style: .default))
-        // 預檢可能在確認視窗收合前就失敗。
-        if let transition = presentedViewController?.transitionCoordinator,
-           transition.animate(alongsideTransition: nil, completion: { [weak self] _ in
-               self?.present(alert, animated: true)
+        // 確認視窗可能還在收合，或上傳與分享連結已切換畫面。轉場後重新找顯示者。
+        guard let presenter = deletionPresenter(in: window) else { return }
+        if let transition = presenter.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { _ in
+               self.deletionPresenter(in: window)?.present(alert, animated: true)
            }) { return }
-        present(alert, animated: true)
+        presenter.present(alert, animated: true)
+    }
+
+    private func deletionPresenter(in window: UIWindow) -> UIViewController? {
+        var current = window.rootViewController
+        while let controller = current {
+            if let presented = controller.presentedViewController {
+                current = presented
+            } else if let selected = (controller as? UITabBarController)?.selectedViewController {
+                current = selected
+            } else if let top = (controller as? UINavigationController)?.topViewController {
+                current = top
+            } else {
+                return controller
+            }
+        }
+        return nil
     }
 }

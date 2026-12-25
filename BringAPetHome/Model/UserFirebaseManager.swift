@@ -95,12 +95,13 @@ class UserFirebaseManager {
     struct DeletionRecovery {
         let reload: (@escaping (Error?) -> Void) -> Void
         let signOut: () throws -> Void
+        let waitForPendingWrites: (@escaping @Sendable (Error?) -> Void) -> Void
 
         func confirmsMissingAccount(after error: NSError) async -> Bool {
             if error.domain == AuthErrors.domain {
                 let code = AuthErrorCode(rawValue: error.code)
                 if code == .userNotFound { return true }
-                guard code == .networkError || code == .internalError else { return false }
+                guard code == .networkError || code == .internalError || code == .keychainError else { return false }
             } else if error.domain != NSURLErrorDomain {
                 return false
             }
@@ -126,13 +127,17 @@ class UserFirebaseManager {
         let recovery = DeletionRecovery(reload: { user.reload(completion: $0) }, signOut: {
             // reload 可能已登出，且不可登出另一個使用者。
             if self.currentUserId == user.uid { try self.signOut() }
+        }, waitForPendingWrites: { completion in
+            self.dataBase.waitForPendingWrites(completion: completion)
         })
         return await deleteAccount(lastSignInDate: user.metadata.lastSignInDate, recovery: recovery, deleteDocument: {
             try await self.removeUserDocument(document)
         }, deleteUser: {
             try await user.delete()
         }, restoreDocument: { fields in
-            try await self.restoreUserDocument(document, fields: fields)
+            try await Self.waitForWrite { completion in
+                document.setData(fields, completion: completion)
+            }
         })
     }
 
@@ -151,7 +156,10 @@ class UserFirebaseManager {
 
         let backup: [String: Any]?
         do {
+            try await Self.waitForWrite(recovery.waitForPendingWrites)
             backup = try await deleteDocument()
+        } catch let failure as DocumentDeletionFailure {
+            return await restoreAfterFailure(failure.backupToRestore, using: restoreDocument, result: .failed)
         } catch {
             return .failed
         }
@@ -170,17 +178,25 @@ class UserFirebaseManager {
                     return .failed
                 }
             }
-            if let backup {
-                do {
-                    try await restoreDocument(backup)
-                } catch {
-                    return .restoreFailed
-                }
-            }
-            if authError.domain == AuthErrors.domain && authError.code == AuthErrorCode.requiresRecentLogin.rawValue {
-                return .requiresRecentLogin
-            }
-            return .failed
+            let needsLogin = authError.domain == AuthErrors.domain &&
+                authError.code == AuthErrorCode.requiresRecentLogin.rawValue
+            return await restoreAfterFailure(backup, using: restoreDocument,
+                                             result: needsLogin ? .requiresRecentLogin : .failed)
+        }
+    }
+
+    @MainActor
+    private func restoreAfterFailure(
+        _ fields: [String: Any]?,
+        using restore: ([String: Any]) async throws -> Void,
+        result: AccountDeletionResult
+    ) async -> AccountDeletionResult {
+        guard let fields else { return result }
+        do {
+            try await restore(fields)
+            return result
+        } catch {
+            return .restoreFailed
         }
     }
 
@@ -189,29 +205,33 @@ class UserFirebaseManager {
         let options = TransactionOptions()
         options.maxAttempts = 1
         return try await withCheckedThrowingContinuation { continuation in
+            // 提交失敗時 SDK 不會傳回交易結果，先在交易外保留同一次讀取的內容。
+            var fields: [String: Any]?
             dataBase.runTransaction(with: options, block: { transaction, errorPointer in
                 do {
                     let snapshot = try transaction.getDocument(document)
+                    fields = snapshot.data()
                     if snapshot.exists { transaction.deleteDocument(document) }
-                    return snapshot
+                    return nil
                 } catch {
                     errorPointer?.pointee = error as NSError
                     return nil
                 }
-            }, completion: { result, error in
-                if let snapshot = result as? DocumentSnapshot, error == nil {
-                    continuation.resume(returning: snapshot.data())
+            }, completion: { _, error in
+                if let error {
+                    continuation.resume(throwing: DocumentDeletionFailure(fields: fields, cause: error as NSError))
                 } else {
-                    continuation.resume(throwing: error ?? STHTTPClientError.unexpectedError)
+                    continuation.resume(returning: fields)
                 }
             })
         }
     }
 
-    // 若刪除後才斷線，保留 Firestore 待同步的還原寫入，但不讓畫面無限等候。
-    private func restoreUserDocument(_ document: DocumentReference, fields: [String: Any]) async throws {
+    // 只限制等待同步與寫回的時間，不取消佇列內的寫入，也不替刪除交易設逾時。
+    @MainActor
+    static func waitForWrite(_ start: (@escaping @Sendable (Error?) -> Void) -> Void) async throws {
         let results = AsyncStream<Bool> { continuation in
-            document.setData(fields) { error in
+            start { error in
                 continuation.yield(error == nil)
                 continuation.finish()
             }
@@ -263,6 +283,24 @@ class UserFirebaseManager {
                                                    uid: Auth.auth().currentUser?.uid ?? "",
                                                    email: Auth.auth().currentUser?.email ?? "",
                                                    image: "image", blockedUser: ["blockedUser"])
+            }
+        }
+    }
+}
+
+extension UserFirebaseManager {
+    struct DocumentDeletionFailure: Error {
+        let fields: [String: Any]?
+        let cause: NSError
+
+        var backupToRestore: [String: Any]? {
+            guard cause.domain == FirestoreErrorDomain,
+                  let code = FirestoreErrorCode.Code(rawValue: cause.code) else { return fields }
+            switch code {
+            case .permissionDenied, .unauthenticated, .failedPrecondition, .aborted, .notFound:
+                return nil
+            default:
+                return fields
             }
         }
     }
