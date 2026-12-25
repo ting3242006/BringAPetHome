@@ -15,7 +15,6 @@ class HomeFilterViewController: UIViewController {
     
     var filter = Filter()
     weak var delegate: HomeFilterViewControllerDelegate?
-    private var selectedAreaPkid: Int? = nil
     
     @IBOutlet weak var filterButton: UIButton!
     @IBOutlet weak var dogButton: UIButton!
@@ -28,127 +27,118 @@ class HomeFilterViewController: UIViewController {
     @IBOutlet weak var mediumButton: UIButton!
     @IBOutlet weak var bigButton: UIButton!
     
-    private var locationButton: UIButton!
+    private let locationButton = UIButton(type: .system)
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        layoutButton()
-        view.backgroundColor = .white
+        setupControls()
+        renderFilter()
     }
-    
-    override func viewWillDisappear(_ animated: Bool) {
-        self.tabBarController?.tabBar.isHidden = false // 下一頁出現 TabBar
-    }
-        
+
     @IBAction func selectDog(_ sender: Any) {
-        filter.kind = "狗"
-        self.dogButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.catButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.catButton.tintColor = .lightGray
+        filter.kind = filter.kind == "狗" ? nil : "狗"
+        renderFilter()
     }
-    
+
     @IBAction func selectCat(_ sender: Any) {
-        filter.kind = "貓"
-        self.catButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.dogButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.dogButton.tintColor = .lightGray
+        filter.kind = filter.kind == "貓" ? nil : "貓"
+        renderFilter()
     }
-    
+
     @IBAction func selectBoy(_ sender: Any) {
-        filter.sex = "M"
-        self.boyButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.boyButton.tintColor = UIColor(named: "DarkGreen")
-        self.girlButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.girlButton.tintColor = .lightGray
+        filter.sex = filter.sex == "M" ? nil : "M"
+        renderFilter()
     }
-    
+
     @IBAction func selectGirl(_ sender: Any) {
-        filter.sex = "F"
-        self.girlButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.girlButton.tintColor = UIColor(named: "DarkGreen")
-        self.boyButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.boyButton.tintColor = .lightGray
+        filter.sex = filter.sex == "F" ? nil : "F"
+        renderFilter()
     }
-    
+
     @IBAction func selectSmall(_ sender: Any) {
-        filter.bodytype = "SMALL"
-        self.smallButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.smallButton.tintColor = UIColor(named: "DarkGreen")
-        self.mediumButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.mediumButton.tintColor = .lightGray
-        self.bigButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.bigButton.tintColor = .lightGray
+        filter.bodytype = filter.bodytype == "SMALL" ? nil : "SMALL"
+        renderFilter()
     }
-    
+
     @IBAction func selectMedium(_ sender: Any) {
-        filter.bodytype = "MEDIUM"
-        self.mediumButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.mediumButton.tintColor = UIColor(named: "DarkGreen")
-        self.smallButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.smallButton.tintColor = .lightGray
-        self.bigButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.bigButton.tintColor = .lightGray
+        filter.bodytype = filter.bodytype == "MEDIUM" ? nil : "MEDIUM"
+        renderFilter()
     }
-    
+
     @IBAction func selectBig(_ sender: Any) {
-        filter.bodytype = "BIG"
-        self.bigButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-        self.bigButton.tintColor = UIColor(named: "RichBlack")
-        self.smallButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.smallButton.tintColor = .lightGray
-        self.mediumButton.layer.borderColor = UIColor.lightGray.cgColor
-        self.mediumButton.tintColor = .lightGray
+        filter.bodytype = filter.bodytype == "BIG" ? nil : "BIG"
+        renderFilter()
     }
-    
-    @objc private func didTapClose() {
-        self.navigationController?.popViewController(animated: true)
-    }
-    
-    @objc private func cleanFilter() {
-        filter.kind = ""
-        filter.bodytype = ""
-        filter.sex = ""
-        filter.areaPkid = nil
-        selectedAreaPkid = nil
-        locationButton.setTitle("地區", for: .normal)
-        locationButton.layer.borderColor = UIColor.lightGray.cgColor
-        locationButton.tintColor = UIColor(named: "DarkGreen")
-        delegate?.selectFilterViewController(self, didSelect: filter)
-        self.navigationController?.popViewController(animated: true)
+
+    @objc private func clearFilter() {
+        filter = Filter()
+        renderFilter()
     }
 
     @objc private func selectLocation() {
         let alert = UIAlertController(title: "選擇地區", message: nil, preferredStyle: .actionSheet)
         for pkid in 2...23 {
             let name = ShelterManager.shared.areaName(pkid: pkid)
-            let action = UIAlertAction(title: name, style: .default) { [weak self] _ in
-                guard let self = self else { return }
-                self.selectedAreaPkid = pkid
-                self.filter.areaPkid = pkid
-                self.locationButton.setTitle(name, for: .normal)
-                self.locationButton.layer.borderColor = UIColor(named: "HoneyYellow")?.cgColor
-            }
-            alert.addAction(action)
+            alert.addAction(UIAlertAction(title: name, style: .default) { [weak self] _ in
+                self?.filter.areaPkid = pkid
+                self?.renderFilter()
+            })
+        }
+        if filter.areaPkid != nil {
+            alert.addAction(UIAlertAction(title: "不限地區", style: .default) { [weak self] _ in
+                self?.filter.areaPkid = nil
+                self?.renderFilter()
+            })
         }
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        alert.popoverPresentationController?.sourceView = locationButton
+        alert.popoverPresentationController?.sourceRect = locationButton.bounds
         present(alert, animated: true)
     }
-    
+
     @IBAction func sendFilterButton(_ sender: UIButton) {
         delegate?.selectFilterViewController(self, didSelect: filter)
-        self.navigationController?.popViewController(animated: true)
+        navigationController?.popViewController(animated: true)
     }
-    
-    private func layoutButton() {
+
+    private func renderFilter() {
+        renderSelection(dogButton, isSelected: filter.kind == "狗")
+        renderSelection(catButton, isSelected: filter.kind == "貓")
+        renderSelection(boyButton, isSelected: filter.sex == "M")
+        renderSelection(girlButton, isSelected: filter.sex == "F")
+        renderSelection(smallButton, isSelected: filter.bodytype == "SMALL")
+        renderSelection(mediumButton, isSelected: filter.bodytype == "MEDIUM")
+        renderSelection(bigButton, isSelected: filter.bodytype == "BIG")
+
+        let area = filter.areaPkid.map { ShelterManager.shared.areaName(pkid: $0) }
+        locationButton.setTitle(area ?? "選擇地區", for: .normal)
+        renderSelection(locationButton, isSelected: area != nil)
+    }
+
+    private func renderSelection(_ button: UIButton, isSelected: Bool) {
+        button.isSelected = isSelected
+        let accent = UIColor(named: "HoneyYellow") ?? .systemYellow
+        button.layer.borderColor = (isSelected ? accent : .separator).cgColor
+        button.layer.borderWidth = isSelected ? 2 : 1
+        button.backgroundColor = isSelected ? accent.withAlphaComponent(0.18) : .systemBackground
+        if isSelected {
+            button.accessibilityTraits.insert(.selected)
+        } else {
+            button.accessibilityTraits.remove(.selected)
+        }
+    }
+
+    private func setupControls() {
         let areaLabel = UILabel()
         areaLabel.text = "地區"
-        areaLabel.font = UIFont.systemFont(ofSize: 17)
+        areaLabel.font = .preferredFont(forTextStyle: .body)
+        areaLabel.adjustsFontForContentSizeCategory = true
         areaLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(areaLabel)
 
-        locationButton = UIButton(type: .system)
-        locationButton.setTitle("選擇", for: .normal)
         locationButton.translatesAutoresizingMaskIntoConstraints = false
+        locationButton.tintColor = .label
+        locationButton.addTarget(self, action: #selector(selectLocation), for: .touchUpInside)
         view.addSubview(locationButton)
 
         let bodyTypeStack = smallButton.superview ?? view!
@@ -161,54 +151,25 @@ class HomeFilterViewController: UIViewController {
             locationButton.heightAnchor.constraint(equalToConstant: 60)
         ])
 
-        dogButton.layer.cornerRadius = 15
-        dogButton.layer.borderColor = UIColor.lightGray.cgColor
-        dogButton.layer.borderWidth = 1
-        dogButton.tintColor = UIColor(named: "DarkGreen")
-        catButton.layer.cornerRadius = 15
-        catButton.layer.borderColor = UIColor.lightGray.cgColor
-        catButton.layer.borderWidth = 1
-        catButton.tintColor = UIColor(named: "DarkGreen")
-        boyButton.layer.cornerRadius = 15
-        boyButton.layer.borderColor = UIColor.lightGray.cgColor
-        boyButton.layer.borderWidth = 1
-        girlButton.layer.cornerRadius = 15
-        girlButton.layer.borderColor = UIColor.lightGray.cgColor
-        girlButton.layer.borderWidth = 1
-        girlButton.layer.cornerRadius = 15
-        girlButton.layer.borderColor = UIColor.lightGray.cgColor
-        girlButton.layer.borderWidth = 1
-        smallButton.layer.cornerRadius = 15
-        smallButton.layer.borderColor = UIColor.lightGray.cgColor
-        smallButton.layer.borderWidth = 1
-        mediumButton.layer.cornerRadius = 15
-        mediumButton.layer.borderColor = UIColor.lightGray.cgColor
-        mediumButton.layer.borderWidth = 1
-        bigButton.layer.cornerRadius = 15
-        bigButton.layer.borderColor = UIColor.lightGray.cgColor
-        bigButton.layer.borderWidth = 1
+        let options: [(UIButton, String)] = [
+            (dogButton, "狗"), (catButton, "貓"), (boyButton, "男"), (girlButton, "女"),
+            (smallButton, "小型"), (mediumButton, "中型"), (bigButton, "大型")
+        ]
+        for (button, label) in options {
+            button.layer.cornerRadius = 15
+            button.accessibilityLabel = label
+        }
         locationButton.layer.cornerRadius = 15
-        locationButton.layer.borderColor = UIColor.lightGray.cgColor
-        locationButton.layer.borderWidth = 1
-        locationButton.tintColor = UIColor(named: "DarkGreen")
-        locationButton.addTarget(self, action: #selector(selectLocation), for: .touchUpInside)
+        filterButton.configuration?.title = "套用"
+        filterButton.configuration?.baseForegroundColor = UIColor(named: "RichBlack") ?? .black
         filterButton.layer.cornerRadius = 15
         filterButton.clipsToBounds = true
-        self.navigationItem.title = "篩選"
-        self.tabBarController?.tabBar.isHidden = true
-        self.navigationItem.leftBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "chevron.left")?
-                .withTintColor(UIColor.darkGray)
-                .withRenderingMode(.alwaysOriginal),
+
+        navigationItem.title = "篩選"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            title: "清除全部",
             style: .plain,
             target: self,
-            action: #selector(didTapClose))
-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: UIImage(named: "fluent_filter-dismiss")?
-                .withTintColor(UIColor.darkGray)
-                .withRenderingMode(.alwaysOriginal),
-            style: .plain,
-            target: self,
-            action: #selector(cleanFilter))
+            action: #selector(clearFilter))
     }
 }

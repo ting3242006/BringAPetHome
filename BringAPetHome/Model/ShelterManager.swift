@@ -13,12 +13,17 @@ class ShelterManager {
 
     static let shared = ShelterManager()
 
-    private init() { }
+    private let session: URLSession
+
+    init(session: URLSession = .shared) {
+        self.session = session
+    }
 
     private let apiEndpoint = "https://data.moa.gov.tw/Service/OpenData/TransService.aspx"
 
-    func fetchData(skip: Int, top: Int = 100, filter: Filter? = nil, completion: @escaping (Result<[AnimalData]>) -> Void) {
-
+    func fetchData(
+        skip: Int, top: Int = 100, filter: Filter? = nil, completion: @escaping (Result<[AnimalData]>) -> Void
+    ) {
         var urlString = "\(apiEndpoint)?UnitId=QcbUEzN6E6DL&$top=\(top)&$skip=\(skip)"
         if let filter = filter {
             if let kind = filter.kind, !kind.isEmpty {
@@ -31,15 +36,15 @@ class ShelterManager {
                 urlString.append("&animal_bodytype=\(bodytype)")
             }
             if let areaPkid = filter.areaPkid {
-                let areaName = areaName(pkid: areaPkid)
-                if !areaName.isEmpty {
-                    urlString.append("&animal_place=\(areaName)")
-                }
+                urlString.append("&animal_area_pkid=\(areaPkid)")
             }
         }
 
         guard let urlString = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: urlString) else { return }
+              let url = URL(string: urlString) else {
+            completion(.failure(STHTTPClientError.unexpectedError))
+            return
+        }
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
@@ -47,9 +52,13 @@ class ShelterManager {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 20
 
-        URLSession.shared.dataTask(with: request) { data, _, error in
-            guard let data = data, error == nil else {
+        session.dataTask(with: request) { data, response, error in
+            guard let data, let response = response as? HTTPURLResponse, error == nil else {
                 completion(.failure(error ?? STHTTPClientError.unexpectedError))
+                return
+            }
+            guard (200...299).contains(response.statusCode) else {
+                completion(.failure(STHTTPClientError.serverError))
                 return
             }
             do {
@@ -99,7 +108,7 @@ class ShelterManager {
     func areaName(pkid: Int) -> String {
         switch pkid {
         case 2:
-            return  "台北市"
+            return  "臺北市"
         case 3:
             return  "新北市"
         case 4:

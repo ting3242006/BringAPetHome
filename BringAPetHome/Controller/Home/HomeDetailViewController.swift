@@ -13,23 +13,34 @@ class HomeDetailViewController: UIViewController {
     @IBOutlet weak var tableView: UITableView!
     @IBOutlet weak var backButton: UIButton!
 
+    private let shareButton = UIButton(type: .system)
+
     var pet: AnimalData?
     var placeholderImage: UIImage?
-    let selectedBackgroundView = UIView()
-    var isFavorite = false
+    private var isFavorite = false
+
+    private var shelterPhone: String? { contactText(pet?.shelterTel) }
+    private var shelterAddress: String? { contactText(pet?.shelterAddress) }
+
+    private var callablePhoneURL: URL? {
+        guard let shelterPhone else { return nil }
+        let number = shelterPhone.replacingOccurrences(of: #"[()\s-]"#, with: "", options: .regularExpression)
+        guard number.range(of: #"^\+?[0-9]{7,15}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "tel:\(number)")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        self.tabBarController?.tabBar.isHidden = true
-        selectedBackgroundView.backgroundColor = UIColor.clear
         tableView.dataSource = self
-        tableView.delegate = self
-        saveFavorites()
-        layout()
+        tableView.contentInsetAdjustmentBehavior = .never
+        tableView.selfSizingInvalidation = .enabledIncludingConstraints
+        isFavorite = FavoriteStore.shared.isFavorite(id: pet?.animalId ?? 0)
+        setupTopActions()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        self.tabBarController?.tabBar.isHidden = true
         self.navigationController?.setNavigationBarHidden(true, animated: animated)
     }
 
@@ -43,92 +54,64 @@ class HomeDetailViewController: UIViewController {
         navigationController?.popViewController(animated: true)
     }
 
-    @IBAction func clickMapButton(_ sender: Any) {
-        guard let mapVC = storyboard?.instantiateViewController(withIdentifier: "MapViewController") as? MapViewController else { return }
-        mapVC.address = pet?.shelterAddress
-        self.navigationController?.pushViewController(mapVC, animated: true)
-    }
-
-    // MARK: - 打電話
-    @IBAction func clickPhoneButton(_ sender: Any) {
-        guard let tel = pet?.shelterTel else {
-            fatalError()
-        }
-        let controller = UIAlertController(title: "聯絡收容所", message: "\(tel)", preferredStyle: .actionSheet)
-        let phoneAction = UIAlertAction(title: "打電話給\(tel)", style: .default) {(_) in
-            if let url = URL(string: "tel:\(tel)") {
-                if UIApplication.shared.canOpenURL(url) {
-                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
-                } else {
-                    print("無法開啟url")
-                }
-            } else {
-                print("連結錯誤")
-            }
-        }
-        let canceAction = UIAlertAction(title: "取消", style: .cancel, handler: nil)
-        controller.addAction(phoneAction)
-        controller.addAction(canceAction)
-        present(controller, animated: true, completion: nil)
-    }
-
-    // MARK: - 分享資訊
-    @IBAction func shareInfoButton(_ sender: Any) {
-        guard let pet = pet else { return }
+    @objc private func shareInfoButton(_ sender: UIButton) {
+        guard let pet else { return }
         let items = AnimalShareContentBuilder.activityItems(for: pet)
         let activity = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        activity.popoverPresentationController?.sourceView = sender
+        activity.popoverPresentationController?.sourceRect = sender.bounds
         present(activity, animated: true)
     }
 
-    @objc private func didTapClose() {
-        self.navigationController?.popViewController(animated: true)
+    private func setupTopActions() {
+        backButton.configuration = topActionConfiguration(symbol: "chevron.backward")
+        backButton.accessibilityLabel = "返回"
+        shareButton.configuration = topActionConfiguration(symbol: "square.and.arrow.up")
+        shareButton.accessibilityLabel = "分享"
+        shareButton.isHidden = pet == nil
+        shareButton.addTarget(self, action: #selector(shareInfoButton), for: .touchUpInside)
+        view.addSubview(shareButton)
+        shareButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            shareButton.topAnchor.constraint(equalTo: backButton.topAnchor),
+            shareButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            shareButton.widthAnchor.constraint(equalToConstant: 44),
+            shareButton.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        view.accessibilityElements = [backButton as UIButton, shareButton, tableView as UITableView]
     }
 
-    private func layout() {
-        tableView.anchor(top: view.topAnchor,
-                         leading: view.leadingAnchor,
-                         bottom: view.bottomAnchor,
-                         trailing: view.trailingAnchor,
-                         padding: .init(top: 0, left: 0, bottom: 0, right: 0))
-        self.navigationItem.leftBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "chevron.left")?
-                .withTintColor(UIColor.darkGray)
-                .withRenderingMode(.alwaysOriginal),
-            style: .plain,
-            target: self,
-            action: #selector(didTapClose))
-        let barAppearance = UINavigationBarAppearance()
-        barAppearance.configureWithTransparentBackground()
-        UINavigationBar.appearance().scrollEdgeAppearance = barAppearance
-
-        tableView.contentInsetAdjustmentBehavior = .never
-        backButton.backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        backButton.layer.cornerRadius = 20
-        backButton.layer.masksToBounds = true
+    private func topActionConfiguration(symbol: String) -> UIButton.Configuration {
+        var configuration = UIButton.Configuration.filled()
+        configuration.image = UIImage(systemName: symbol)
+        configuration.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .semibold)
+        configuration.baseBackgroundColor = UIColor.black.withAlphaComponent(0.65)
+        configuration.baseForegroundColor = .white
+        configuration.cornerStyle = .capsule
+        configuration.contentInsets = .zero
+        return configuration
     }
 
-    private func saveFavorites() {
-        isFavorite = FavoriteStore.shared.isFavorite(id: pet?.animalId ?? 0)
+    private func contactText(_ value: String?) -> String? {
+        guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty else { return nil }
+        return value
     }
 }
 
-extension HomeDetailViewController: UITableViewDataSource, UITableViewDelegate {
-    func numberOfSections(in tableView: UITableView) -> Int {
-        1
-    }
-
+extension HomeDetailViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         1
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: HomeDetailTableViewCell.identifier, for: indexPath) as? HomeDetailTableViewCell else { return UITableViewCell() }
-        cell.heartButton.isSelected = isFavorite
+        let reuseID = HomeDetailTableViewCell.reuseIdentifier
+        guard let cell = tableView.dequeueReusableCell(withIdentifier: reuseID, for: indexPath)
+              as? HomeDetailTableViewCell else { return UITableViewCell() }
+        cell.setFavorite(isFavorite)
         cell.delegate = self
-        cell.selectedBackgroundView = selectedBackgroundView
-        let urls = pet?.albumFile
         cell.albumFileImageView.kf.setImage(
-            with: URL(string: urls!),
+            with: pet?.photoURL,
             placeholder: placeholderImage ?? UIImage(named: "dketch-4"),
             options: [
                 .cacheOriginalImage,
@@ -138,24 +121,58 @@ extension HomeDetailViewController: UITableViewDataSource, UITableViewDelegate {
             ]
         )
         cell.albumFileImageView.contentMode = .scaleAspectFill
+        cell.configureContact(
+            name: contactText(pet?.shelterName),
+            phone: shelterPhone,
+            address: shelterAddress,
+            canCall: callablePhoneURL != nil
+        )
         cell.sexLabel.text = "性別：\( ShelterManager.shared.sexCh(sex: pet?.sex ?? ""))"
         cell.ageLabel.text = "年齡：\(ShelterManager.shared.ageCh(age: pet?.age ?? ""))"
         cell.animalIdLabel.text = "流水編號：\(pet?.animalId ?? 0)"
-        cell.bodytypeLabel.text = "品種：\(ShelterManager.shared.bodytypeCh(bodytype: pet?.bodytype ?? ""))\(pet?.animalVariety ?? "")"
+        let bodytype = ShelterManager.shared.bodytypeCh(bodytype: pet?.bodytype ?? "")
+        cell.bodytypeLabel.text = "品種：\(bodytype)\(pet?.animalVariety ?? "")"
         cell.colourLabel.text = "毛色：\(String(describing: pet?.colour ?? ""))"
-        cell.ageLabel.text = "年齡：\(ShelterManager.shared.ageCh(age: pet?.age ?? ""))"
         cell.remarkLabel.text = "備註： \(String(describing: pet?.remark ?? ""))"
         cell.opendateLabel.text = "開放認養時間：\(String(describing: pet?.opendate ?? ""))"
-        cell.shelterNameLabel.text = "收容所名稱：\(String(describing: pet?.shelterName ?? ""))"
-        cell.shelterTel.text = "電話：\(String(describing: pet?.shelterTel ?? ""))"
-        cell.shelterAddressLabel.text = "收容所地址：\(String(describing: pet?.shelterAddress ?? ""))"
-        cell.animalSterilizationLabel.text = "是否絕育：\( ShelterManager.shared.sterilization(sterilization: pet?.animalSterilization ?? ""))"
-        cell.selectedBackgroundView = selectedBackgroundView
+        let sterilization = ShelterManager.shared.sterilization(sterilization: pet?.animalSterilization ?? "")
+        cell.animalSterilizationLabel.text = "是否絕育：\(sterilization)"
         return cell
     }
 }
 
 extension HomeDetailViewController: HomeDetailTableViewCellDelegate {
+
+    func phoneButtonTapped(in cell: HomeDetailTableViewCell) {
+        guard let phone = shelterPhone else { return }
+        guard let url = callablePhoneURL else {
+            copyPhone(phone, in: cell)
+            return
+        }
+        UIApplication.shared.open(url) { [weak self, weak cell] opened in
+            guard !opened, let self, let cell else { return }
+            let alert = UIAlertController(title: "無法撥號", message: phone, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "複製電話", style: .default) { [weak self, weak cell] _ in
+                guard let cell else { return }
+                self?.copyPhone(phone, in: cell)
+            })
+            alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+            self.present(alert, animated: true)
+        }
+    }
+
+    func addressButtonTapped() {
+        guard let shelterAddress,
+              let map = storyboard?.instantiateViewController(withIdentifier: "MapViewController")
+              as? MapViewController else { return }
+        map.address = shelterAddress
+        navigationController?.pushViewController(map, animated: true)
+    }
+
+    private func copyPhone(_ phone: String, in cell: HomeDetailTableViewCell) {
+        UIPasteboard.general.string = phone
+        cell.showPhoneCopied()
+    }
 
     func heartButtonTapped(in cell: HomeDetailTableViewCell) {
         if isFavorite {
@@ -168,11 +185,11 @@ extension HomeDetailViewController: HomeDetailTableViewCellDelegate {
             try? FileManager.default.removeItem(at: imageUrl)
 
             isFavorite = false
-            cell.heartButton.isSelected = false
+            cell.setFavorite(false)
         } else {
             guard let pet = pet else { return }
             isFavorite = true
-            cell.heartButton.isSelected = true
+            cell.setFavorite(true)
 
             let imageData = cell.albumFileImageView.image?.jpegData(compressionQuality: 0.5)
             let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!

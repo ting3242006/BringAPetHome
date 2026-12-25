@@ -19,15 +19,22 @@ struct AnimalData: Codable {
     let remark: String
     let opendate: String
     let shelterName: String
-    let albumFile: String
-    let shelterAddress: String
-    let shelterTel: String
+    let albumFile: String?
+    let shelterAddress: String?
+    let shelterTel: String?
     let animalVariety: String
     let areaPkid: Int
     let animalSterilization: String
     let title: String
     let cDate: String
     let albumUpdate: String
+
+    var photoURL: URL? {
+        guard let albumFile,
+              let url = URL(string: albumFile.trimmingCharacters(in: .whitespacesAndNewlines)),
+              ["https", "http"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
+        return url
+    }
 
     enum CodingKeys: String, CodingKey {
         case animalId = "animal_id"
@@ -140,8 +147,8 @@ struct AnimalShareContentBuilder {
             "體型/品種：\(bodytypeAndVariety)",
             "毛色：\(animal.colour)",
             "收容所：\(animal.shelterName)",
-            "電話：\(animal.shelterTel)",
-            "地址：\(animal.shelterAddress)",
+            "電話：\(animal.shelterTel ?? "")",
+            "地址：\(animal.shelterAddress ?? "")",
             "開放認養：\(animal.opendate)",
             "查看詳細資料：\(deepLink)"
         ]
