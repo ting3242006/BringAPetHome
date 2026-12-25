@@ -116,7 +116,7 @@ class ShelterManager {
         case 5:
             return  "宜蘭縣"
         case 6:
-            return  "桃園縣"
+            return  "桃園市"
         case 7:
             return  "新竹縣"
         case 8:

@@ -18,6 +18,7 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
     @IBOutlet weak var privacyPolicyButton: UIButton!
 
     private var originalViewY: CGFloat = 0
+    var performDeletion: () async -> AccountDeletionResult = { await UserFirebaseManager.shared.deleteAccount() }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -83,13 +84,11 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
     }
     
     @IBAction func deleteAccount(_ sender: Any) {
-        let alert  = UIAlertController(title: "刪除帳號", message: "確定要刪除嗎? 如要刪除，請先登出再登入一次", preferredStyle: .alert)
-        let yesAction = UIAlertAction(title: "確認", style: .destructive) { (_) in
-            UserFirebaseManager.shared.deleteUserDocument()
-            self.deleteAccount()
-            
-            let vc = ProfileViewController()
-            self.present(vc, animated: true)
+        let alert = UIAlertController(title: "刪除帳號",
+                                      message: "確定要刪除嗎? 如要刪除，請先登出再登入一次",
+                                      preferredStyle: .alert)
+        let yesAction = UIAlertAction(title: "確認", style: .destructive) { [weak self] _ in
+            Task { await self?.deleteAccount() }
         }
         let noAction = UIAlertAction(title: "取消", style: .cancel)
         
@@ -165,10 +164,30 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
         uploadImageButton.clipsToBounds = true
     }
     
-    func deleteAccount() {
-        UserFirebaseManager.shared.deleteAccount()
-        let mainStoryboard: UIStoryboard = UIStoryboard(name: "Main", bundle: nil)
-        guard let homeVC = mainStoryboard.instantiateViewController(withIdentifier: "HomeViewController") as? HomeViewController else { return }
-        self.navigationController?.pushViewController(homeVC, animated: true)
+    func deleteAccount() async {
+        guard deleteAccountButton.isEnabled else { return }
+        let window = view.window
+        deleteAccountButton.isEnabled = false
+        sendInfoButton.isEnabled = false
+        let result = await performDeletion()
+        deleteAccountButton.isEnabled = true
+        sendInfoButton.isEnabled = true
+
+        switch result {
+        case .deleted:
+            window?.rootViewController = storyboard?.instantiateViewController(withIdentifier: "MainTabBarController")
+        case .requiresRecentLogin:
+            showDeletionFailure("請先登出再登入，然後重新刪除帳號。")
+        case .failed:
+            showDeletionFailure("請稍後再試。")
+        case .restoreFailed:
+            showDeletionFailure("帳號仍在，尚無法確認個人資料是否已還原。請確認網路連線後再試。")
+        }
+    }
+
+    private func showDeletionFailure(_ message: String) {
+        let alert = UIAlertController(title: "帳號刪除失敗", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "確定", style: .default))
+        present(alert, animated: true)
     }
 }

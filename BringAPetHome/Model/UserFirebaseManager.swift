@@ -10,6 +10,13 @@ import FirebaseAuth
 import FirebaseFirestore
 import AuthenticationServices
 
+enum AccountDeletionResult {
+    case deleted
+    case requiresRecentLogin
+    case failed
+    case restoreFailed
+}
+
 class UserFirebaseManager {
     
     static let shared = UserFirebaseManager()
@@ -85,21 +92,93 @@ class UserFirebaseManager {
         try Auth.auth().signOut()
     }
 
-    func deleteUserDocument() {
-        dataBase.collection("User").document(Auth.auth().currentUser?.uid ?? "").delete()
+    @MainActor
+    func deleteAccount() async -> AccountDeletionResult {
+        guard let user = Auth.auth().currentUser else { return .failed }
+        let document = dataBase.collection("User").document(user.uid)
+        return await deleteAccount(lastSignInDate: user.metadata.lastSignInDate, deleteDocument: {
+            try await self.removeUserDocument(document)
+        }, deleteUser: {
+            try await user.delete()
+        }, restoreDocument: { fields in
+            try await self.restoreUserDocument(document, fields: fields)
+        })
     }
 
-    func deleteAccount() {
-        let user = Auth.auth().currentUser
-        user?.delete { error in
-            if let error = error {
-                // An error happened.
-            } else {
-                // Account deleted.
+    @MainActor
+    func deleteAccount(
+        lastSignInDate: Date?,
+        deleteDocument: () async throws -> [String: Any]?,
+        deleteUser: () async throws -> Void,
+        restoreDocument: ([String: Any]) async throws -> Void
+    ) async -> AccountDeletionResult {
+        // 五分鐘只用於本機預檢，最終仍由 Auth 判定是否須重新登入。
+        guard let lastSignInDate, (0..<300).contains(Date().timeIntervalSince(lastSignInDate)) else {
+            return .requiresRecentLogin
+        }
+
+        let backup: [String: Any]?
+        do {
+            backup = try await deleteDocument()
+        } catch {
+            return .failed
+        }
+
+        do {
+            try await deleteUser()
+            userData = nil
+            return .deleted
+        } catch let authError as NSError {
+            if let backup {
+                do {
+                    try await restoreDocument(backup)
+                } catch {
+                    return .restoreFailed
+                }
             }
+            if authError.domain == AuthErrors.domain && authError.code == AuthErrorCode.requiresRecentLogin.rawValue {
+                return .requiresRecentLogin
+            }
+            return .failed
         }
     }
-    
+
+    // 交易只讀伺服器版本，離線時不排入待寫佇列。保留 UserModel 以外的原始欄位。
+    private func removeUserDocument(_ document: DocumentReference) async throws -> [String: Any]? {
+        let options = TransactionOptions()
+        options.maxAttempts = 1
+        return try await withCheckedThrowingContinuation { continuation in
+            dataBase.runTransaction(with: options, block: { transaction, errorPointer in
+                do {
+                    let snapshot = try transaction.getDocument(document)
+                    if snapshot.exists { transaction.deleteDocument(document) }
+                    return snapshot
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }, completion: { result, error in
+                if let snapshot = result as? DocumentSnapshot, error == nil {
+                    continuation.resume(returning: snapshot.data())
+                } else {
+                    continuation.resume(throwing: error ?? STHTTPClientError.unexpectedError)
+                }
+            })
+        }
+    }
+
+    // 若刪除後才斷線，保留 Firestore 待同步的還原寫入，但不讓畫面無限等候。
+    private func restoreUserDocument(_ document: DocumentReference, fields: [String: Any]) async throws {
+        let results = AsyncStream<Bool> { continuation in
+            document.setData(fields) { error in
+                continuation.yield(error == nil)
+                continuation.finish()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { continuation.finish() }
+        }
+        guard await results.first(where: { _ in true }) == true else { throw STHTTPClientError.unexpectedError }
+    }
+
     func checkUserEmail(userId: String, completion: @escaping (Result<UserModel>) -> Void) {
         print("checkUserEmail")
         dataBase.collection("User").whereField("id", isEqualTo: userId).getDocuments { querySnapshot, _ in

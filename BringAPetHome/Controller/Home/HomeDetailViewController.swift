@@ -101,10 +101,11 @@ class HomeDetailViewController: UIViewController {
 
 extension HomeDetailViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        1
+        2
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if indexPath.row == 1 { return makeAttributionCell() }
         let reuseID = HomeDetailTableViewCell.reuseIdentifier
         guard let cell = tableView.dequeueReusableCell(withIdentifier: reuseID, for: indexPath)
               as? HomeDetailTableViewCell else { return UITableViewCell() }
@@ -137,6 +138,26 @@ extension HomeDetailViewController: UITableViewDataSource {
         cell.opendateLabel.text = "開放認養時間：\(String(describing: pet?.opendate ?? ""))"
         let sterilization = ShelterManager.shared.sterilization(sterilization: pet?.animalSterilization ?? "")
         cell.animalSterilizationLabel.text = "是否絕育：\(sterilization)"
+        return cell
+    }
+
+    private func makeAttributionCell() -> UITableViewCell {
+        let cell = UITableViewCell()
+        cell.selectionStyle = .none
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        var content = cell.defaultContentConfiguration()
+        content.text = """
+        資料來源：農業部 \(year) 年 動物認領養
+        此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+        政府資料開放授權條款：https://data.gov.tw/license
+        """
+        content.textProperties.font = .preferredFont(forTextStyle: .footnote)
+        content.textProperties.adjustsFontForContentSizeCategory = true
+        content.textProperties.color = .label
+        content.textProperties.numberOfLines = 0
+        content.textProperties.lineBreakMode = .byWordWrapping
+        content.directionalLayoutMargins = .init(top: 16, leading: 30, bottom: 36, trailing: 30)
+        cell.contentConfiguration = content
         return cell
     }
 }

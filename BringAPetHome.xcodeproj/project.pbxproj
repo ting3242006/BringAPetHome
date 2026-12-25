@@ -74,6 +74,7 @@
 		A10000000000000000000010 /* MJRefresh in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000210 /* MJRefresh */; };
 		A11A1C002026111800000001 /* UniversalLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11A1C002026111800000002 /* UniversalLinkTests.swift */; };
 		C1B20B002026111800000001 /* HomeBrowsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B20B002026111800000002 /* HomeBrowsingTests.swift */; };
+		C1B21B002026122500000001 /* ReleaseRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B21B002026122500000002 /* ReleaseRegressionTests.swift */; };
 		A1B2C3D4E5F60718293A4B51 /* ImageUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B52 /* ImageUploader.swift */; };
 /* End PBXBuildFile section */
 
@@ -149,6 +150,7 @@
 		64EDE15B2F592DBC0081C2A2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A11A1C002026111800000002 /* UniversalLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UniversalLinkTests.swift; sourceTree = "<group>"; };
 		C1B20B002026111800000002 /* HomeBrowsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeBrowsingTests.swift; sourceTree = "<group>"; };
+		C1B21B002026122500000002 /* ReleaseRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseRegressionTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B52 /* ImageUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageUploader.swift; sourceTree = "<group>"; };
 		BCDA673CFDD84E2E83F93EA9 /* MainTabBarController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainTabBarController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -258,6 +260,7 @@
 				25241378288825560093601E /* BringAPetHomeTests.swift */,
 				A11A1C002026111800000002 /* UniversalLinkTests.swift */,
 				C1B20B002026111800000002 /* HomeBrowsingTests.swift */,
+				C1B21B002026122500000002 /* ReleaseRegressionTests.swift */,
 			);
 			path = BringAPetHomeTests;
 			sourceTree = "<group>";
@@ -601,6 +604,7 @@
 				25241379288825560093601E /* BringAPetHomeTests.swift in Sources */,
 				A11A1C002026111800000001 /* UniversalLinkTests.swift in Sources */,
 				C1B20B002026111800000001 /* HomeBrowsingTests.swift in Sources */,
+				C1B21B002026122500000001 /* ReleaseRegressionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -755,7 +759,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = BringAPetHome/BringAPetHome.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = J3XG5W7SR9;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -775,7 +779,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.YiTing.BringAPetHome;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -791,7 +795,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = BringAPetHome/BringAPetHome.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = J3XG5W7SR9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = BringAPetHome/Info.plist;
@@ -810,7 +814,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.YiTing.BringAPetHome;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
