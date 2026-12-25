@@ -4,24 +4,117 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#222823">
-  <meta name="description" content="使用讓浪回家 Bring A Pet Home，查看朋友分享的收容所動物資料。">
+  <meta name="description" content="查看朋友分享的動物照片與認養資料，直接聯絡收容所。">
   <meta name="apple-itunes-app" content="app-id=1630655937">
   <title>讓浪回家｜查看動物資料</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script src="/animal-link.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>讓浪回家</h1>
-    <p class="name">Bring A Pet Home</p>
-    <p>朋友與你分享了一隻等待認養的動物。<br>在 App 中查看牠的詳細資料與收容所聯絡方式。</p>
-    <p id="animal-reference" class="reference" aria-live="polite"></p>
-    <div class="actions">
-      <a id="open-app" class="button" hidden>在 App 中查看</a>
-      <a class="store-link" href="https://apps.apple.com/app/id1630655937">前往 App Store 下載</a>
+  <header>
+    <div class="wrap masthead">
+      <svg width="34" height="34" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
+        <ellipse cx="6" cy="16" rx="4" ry="5.5" transform="rotate(-24 6 16)"/>
+        <ellipse cx="15" cy="9" rx="4" ry="6"/>
+        <ellipse cx="25" cy="9" rx="4" ry="6"/>
+        <ellipse cx="34" cy="16" rx="4" ry="5.5" transform="rotate(24 34 16)"/>
+        <path d="M20 17c6 0 14 10 14 15 0 8-10 3-14 3S6 40 6 32c0-5 8-15 14-15Z"/>
+      </svg>
+      <h1>讓浪回家</h1>
+      <span class="english" lang="en">Bring A Pet Home</span>
+      <span id="animal-reference"></span>
     </div>
-    <p class="help">已安裝卻無法開啟？請用 Safari 開啟此頁，或更新 App 後再試一次。</p>
-    <noscript><p>請啟用 JavaScript 後使用「在 App 中查看」，或先下載 App，再回到原分享連結。</p></noscript>
+  </header>
+  <main class="wrap">
+    <div id="fallback">
+      <p>朋友與你分享了一隻等待認養的動物。<br>在 App 中查看牠的詳細資料與收容所聯絡方式。</p>
+      <noscript><p>請啟用 JavaScript 後使用「在 App 中查看」，或先下載 App，再回到原分享連結。</p></noscript>
+    </div>
+    <div role="status">
+      <span id="loaded" class="visually-hidden"></span>
+      <div id="loading" class="hero" hidden>
+        <div class="media">正在載入動物資料…</div>
+        <div class="contact skeleton" aria-hidden="true"></div>
+      </div>
+      <div id="notice" hidden>
+        <h2 id="message" tabindex="-1"></h2>
+        <p id="reason"></p>
+        <button type="button" class="button" id="retry" hidden>重新載入</button>
+      </div>
+    </div>
+    <article id="profile" hidden>
+      <div class="hero">
+        <div class="media">
+          <span id="photoLoading" hidden>照片載入中</span>
+          <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
+          <div id="placeholder" hidden>
+            <svg viewBox="0 0 144 92" width="144" height="92" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 53V17l20 13q10-3 19 0l19-13v36q0 27-29 27T15 53Z"/>
+              <path d="M31 49v4m25-4v4m-15 6h5l-2.5 3zM8 58l13 2M8 68l13-3m46-5 12-2m-12 7 12 3"/>
+              <path d="M93 32q-10-1-13 11l-3 8q0 6 10 6 0 23 22 23t22-23q11 0 9-7l-5-12q-2-7-10-6-16-9-32 0ZM92 39l-5 18m39-18 5 18m-31-8v4m18-4v4m-12 6h6l-3 3z"/>
+              <path d="M78 21 68 11a6 6 0 0 1 10-7 6 6 0 0 1 10 7Z" fill="currentColor" stroke="none"/>
+            </svg>
+            <p>目前沒有照片</p>
+          </div>
+        </div>
+        <section class="contact" aria-label="聯絡收容所">
+          <p id="availability"></p>
+          <h2 id="variety" tabindex="-1"></h2>
+          <h3 id="shelter"></h3>
+          <p class="number">收容編號 <strong id="subid"></strong></p>
+          <a id="call" class="button" hidden>
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M5 3h3l2 5-2 2a15 15 0 0 0 6 6l2-2 5 2v3q0 2-2 2A18 18 0 0 1 3 5q0-2 2-2Z"/>
+            </svg>
+            致電 <span id="phone"></span>
+          </a>
+          <p id="phoneNote" hidden></p>
+          <p class="map">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
+            </svg>
+            <a id="address"></a>
+          </p>
+        </section>
+      </div>
+      <div class="info">
+        <section>
+          <h3>基本資料</h3>
+          <dl>
+            <div><dt>種類</dt><dd id="kind"></dd></div>
+            <div><dt>性別</dt><dd id="sex"></dd></div>
+            <div><dt>年齡</dt><dd id="age"></dd></div>
+            <div><dt>體型</dt><dd id="size"></dd></div>
+            <div><dt>毛色</dt><dd id="colour"></dd></div>
+            <div><dt>是否絕育</dt><dd id="sterilization"></dd></div>
+            <div><dt>狂犬病疫苗</dt><dd id="vaccine"></dd></div>
+            <div><dt>開放認養日</dt><dd id="date"></dd></div>
+          </dl>
+          <div id="notes" hidden><h4>備註</h4><p id="remark"></p></div>
+        </section>
+        <section>
+          <h3>認養步驟</h3>
+          <ol>
+            <li>先打電話，報上收容編號，確認牠還在所內以及能不能預約。</li>
+            <li>帶身分證件到收容所，跟牠互動看看。</li>
+            <li>依收容所規定辦理。是否需要講習、費用與文件，各縣市不同，以收容所說明為準。</li>
+          </ol>
+        </section>
+      </div>
+    </article>
+    <div id="actions">
+      <div class="actions">
+        <a id="open-app" hidden>在 App 中查看</a>
+        <a class="store-link" href="https://apps.apple.com/app/id1630655937">前往 App Store 下載</a>
+      </div>
+      <p class="help">已安裝卻無法開啟？請用 Safari 開啟此頁，或更新 App 後再試一次。</p>
+    </div>
+    <footer id="source" hidden>
+      <p>資料來源：農業部 <span id="year"></span> 年 動物認領養</p>
+      <p>此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+      <p>政府資料開放授權條款：<a href="https://data.gov.tw/license">https://data.gov.tw/license</a></p>
+    </footer>
   </main>
 </body>
 </html>
