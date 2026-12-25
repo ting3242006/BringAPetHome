@@ -32,12 +32,13 @@
       <noscript><p>請啟用 JavaScript 後使用「在 App 中查看」，或先下載 App，再回到原分享連結。</p></noscript>
     </div>
     <div role="status">
+      <span id="loaded" class="visually-hidden"></span>
       <div id="loading" class="hero" hidden>
         <div class="media">正在載入動物資料…</div>
         <div class="contact skeleton" aria-hidden="true"></div>
       </div>
       <div id="notice" hidden>
-        <h2 id="message"></h2>
+        <h2 id="message" tabindex="-1"></h2>
         <p id="reason"></p>
         <button type="button" class="button" id="retry" hidden>重新載入</button>
       </div>
@@ -45,6 +46,7 @@
     <article id="profile" hidden>
       <div class="hero">
         <div class="media">
+          <span id="photoLoading" hidden>照片載入中</span>
           <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
           <div id="placeholder" hidden>
             <svg viewBox="0 0 144 92" width="144" height="92" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -58,7 +60,7 @@
         </div>
         <section class="contact" aria-label="聯絡收容所">
           <p id="availability"></p>
-          <h2 id="variety"></h2>
+          <h2 id="variety" tabindex="-1"></h2>
           <h3 id="shelter"></h3>
           <p class="number">收容編號 <strong id="subid"></strong></p>
           <a id="call" class="button" hidden>

@@ -19,13 +19,16 @@
   }
 
   function label(code, labels, fallback) {
-    return Object.hasOwn(labels, text(code)) ? labels[text(code)] : fallback;
+    const key = text(code);
+    return Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : fallback;
   }
 
   function showPhoto(source, description) {
     const photo = byId('photo');
+    const loading = byId('photoLoading');
     const placeholder = byId('placeholder');
     function unavailable() {
+      loading.hidden = true;
       photo.hidden = true;
       placeholder.hidden = false;
     }
@@ -38,8 +41,10 @@
     if (url.protocol !== 'https:' || !['www.pet.gov.tw', 'asms.coa.gov.tw'].includes(url.host)
         || url.username || url.password) return unavailable();
 
+    loading.hidden = false;
     photo.alt = description;
     photo.onload = () => {
+      loading.hidden = true;
       placeholder.hidden = true;
       photo.hidden = false;
     };
@@ -50,7 +55,7 @@
   function showPhone(raw) {
     // 只有第二支電話有區碼時，第一支保留原文。
     const parts = /^(?:(\d{7,8})\s+)?(0\d+(?:-\d+)*)(分機\d+|\P{Number}+)?$/u.exec(raw);
-    const digits = parts?.[2].replaceAll('-', '');
+    const digits = parts?.[2].replace(/-/g, '');
     if (!digits || !/^0(?:[29]\d{8}|[3-8]\d{7,8})$/.test(digits)) {
       show('phoneNote', raw || '未提供電話');
       byId('phoneNote').hidden = false;
@@ -73,12 +78,16 @@
     const { year, month, day } = Object.fromEntries(parts.map(part => [part.type, part.value]));
     const today = `${year}-${month}-${day}`;
     show('year', year);
-    show('availability', '開放認養');
     const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!date) return show('date', value);
+    // 比對轉回的日期，避免將 2 月 30 日等無效日期自動進位。
+    const parsed = new Date(value + 'T00:00:00Z');
+    if (!date || date[1] === '0000' || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      show('availability', '請先向收容所確認能否認養');
+      return show('date', value);
+    }
     const monthDay = `${Number(date[2])} 月 ${Number(date[3])} 日`;
     show('date', `${date[1]} 年 ${monthDay}`);
-    if (value > today) show('availability', `${monthDay}起可以認養`);
+    show('availability', value > today ? `${monthDay}起可以認養` : '開放認養');
   }
 
   function render(animal) {
@@ -92,7 +101,7 @@
     show('age', label(animal.animal_age, { CHILD: '幼年', ADULT: '成年' }, '不詳'));
     show('size', label(animal.animal_bodytype, { SMALL: '小型', MEDIUM: '中型', BIG: '大型' }));
     show('sterilization', label(animal.animal_sterilization, { T: '已絕育', F: '未絕育' }, '未確認'));
-    show('vaccine', label(animal.animal_bacterin, { T: '已施打', F: '未施打' }, '未確認'));
+    show('vaccine', animal.animal_bacterin === 'T' ? '已施打' : '請向收容所確認');
     showDate(text(animal.animal_opendate));
     if (text(animal.animal_remark)) {
       show('remark', animal.animal_remark);
@@ -107,6 +116,7 @@
     showPhoto(animal.album_file, `${colour}${variety}的照片`);
     byId('profile').hidden = false;
     byId('source').hidden = false;
+    show('loaded', `已載入${variety}的認養資料`);
   }
 
   function notice(message, reason, retry) {
@@ -116,7 +126,7 @@
     byId('notice').hidden = false;
   }
 
-  async function load() {
+  async function load(isRetry = false) {
     byId('notice').hidden = true;
     byId('retry').hidden = true;
     byId('actions').hidden = true;
@@ -142,9 +152,10 @@
       clearTimeout(timer);
       byId('loading').hidden = true;
       byId('actions').hidden = false;
+      if (isRetry) byId(byId('profile').hidden ? 'message' : 'variety').focus();
     }
   }
 
-  byId('retry').onclick = load;
+  byId('retry').onclick = () => load(true);
   return load();
 })();
