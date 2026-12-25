@@ -4,6 +4,16 @@
 實際分享提供一份完整文字，內含唯一 HTTPS 連結並附 `openExternalBrowser=1`，供 LINE 與備忘錄接收；canonical URL 維持不帶 query。
 Firebase project/site：`bringapethome`。App Store：`1630655937`。
 
+## 動物分享網頁（本機驗證，尚未部署）
+
+瀏覽器開啟合法連結時，網頁會以 `animal_id` 向農業部查詢單筆資料，對照回傳編號，顯示照片、收容所聯絡方式、基本資料、備註與認養步驟。電話詢問時請報收容編號 `animal_subid`。點地址可開啟 Google 地圖，頁面不會自動開啟 App。
+
+- 照片限用 `www.pet.gov.tw` 和 `asms.coa.gov.tw` 的 HTTPS 網址。缺圖或載入失敗都顯示替代圖。備註只以純文字顯示。
+- 電話有分機時撥主機，分機另列。只有本地號碼而沒有區碼時保留原文。資料含兩支電話時，僅連結可辨識的完整號碼。無法判讀的內容不產生撥號連結。
+- 開放日期與資料來源年份以台灣時間判斷。查無資料時不推論認養結果。連線失敗或超過 20 秒可重試，也可手動開啟 App。無效網址與停用 JavaScript 的情況仍可下載 App。
+
+本機測試請用靜態伺服器提供 `hosting/public`，將 `/animal/**` 內部改寫到 `/index.html`，保留原路徑。2026-12-25 以 Chromium 在 390px、1440px 驗證 `/animal/390093`（有照片）、`/animal/480321`（無照片）、`/animal/99999999`（查無資料），三筆單筆 API 均回 200，主控台無錯誤。開放清單會更新，重測時請依當日資料選取案例。另以測試資料確認含 HTML 的備註未建立任何子元素或執行程式。
+
 ## 2026-11-18 驗證紀錄
 
 - 上架前核對正確 App Store ID 為 `1630655937`，修正 Smart App Banner、下載頁與 404 頁；Hosting 4/4 通過並重新部署 exit 0，正式動物頁與 404 回 200 且連結正確，AASA 回 200 且 identity 正確。
@@ -27,7 +37,7 @@ plutil -lint BringAPetHome/BringAPetHome.entitlements
 firebase deploy --only hosting --project bringapethome
 ```
 
-`firebase.json` 僅部署 `hosting/public`；AASA 位於 `.well-known`，不被 dotfile ignore 排除。`appAssociation: NONE` 使用手寫 AASA。沒有 Dynamic Links、Functions、額外 SDK 或網頁端 API 查詢。
+`firebase.json` 僅部署 `hosting/public`；AASA 位於 `.well-known`，不被 dotfile ignore 排除。`appAssociation: NONE` 使用手寫 AASA。網頁直接讀取農業部開放資料，不使用 Dynamic Links、Functions 或額外 SDK。
 
 部署後檢查（不可加 `-L` 掩蓋轉址）：
 
