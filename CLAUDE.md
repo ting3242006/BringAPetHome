@@ -56,6 +56,6 @@ grep -E "Test Case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" "$LOG"
 判準：`exit=0` 且 `** TEST SUCCEEDED **`（實測 2026-07-12 連 5 輪綠）。
 
 - **測試依賴外網**：其中兩個測試會呼叫農業部開放資料 API（`data.moa.gov.tw`），等待上限皆為 15 秒。若測試失敗，先用 `curl` 檢查端點是否正常回應。偶發逾時可重跑一次。
-- 若報 `xcodebuild requires Xcode ... command line tools instance`：本機 xcode-select 曾被重設指向 CLT，先 `export DEVELOPER_DIR=/Applications/Xcode-27.0.0-Beta.2.app/Contents/Developer`（或請 user 用 sudo 重設 xcode-select）。
+- 若報 `xcodebuild requires Xcode ... command line tools instance`：本機 xcode-select 曾被重設指向 CLT，先 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`（或請 user 用 sudo 重設 xcode-select）。
 
 單元測試涵蓋 2 個 API 連通性測試、7 個分享文案與 deep link 邏輯測試，以及 4 個收藏 Core Data 回歸測試。UI／邏輯改動仍需在回報中列出受影響項目與手動驗證步驟（見 `docs/ARCHITECTURE.md` 第 3 節）。

@@ -10,7 +10,7 @@
 台灣在地寵物認養 iOS app，串接政府收容所開放資料 API，讓使用者瀏覽、篩選、收藏收容所動物，並提供社群送養貼文、分享故事、私訊等功能。已上架 App Store（v1.1.1 → 開發中 v1.2.0）。
 
 - **Bundle ID**: `com.YiTing.BringAPetHome`
-- **App Store ID**: `1536547532`
+- **App Store ID**: `1630655937`
 - **最低版本**: iOS 17.0
 - **語言**: Swift
 - **UI 架構**: UIKit（Storyboard + 程式碼混合）

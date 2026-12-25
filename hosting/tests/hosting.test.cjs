@@ -24,7 +24,7 @@ test('Hosting serves the hand-authored AASA and animal fallback', () => {
 test('fallback has a real App Store link without requiring JavaScript', () => {
   const html = read('hosting/public/index.html');
   assert.match(html, /lang="zh-Hant"/);
-  assert.match(html, /href="https:\/\/apps\.apple\.com\/app\/id1536547532"/);
+  assert.match(html, /href="https:\/\/apps\.apple\.com\/app\/id1630655937"/);
   assert.match(html, /<h1>讓浪回家<\/h1>/);
 });
 

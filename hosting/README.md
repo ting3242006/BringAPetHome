@@ -2,10 +2,12 @@
 
 正式動物網址：`https://bringapethome.web.app/animal/{animalId}`。
 實際分享提供一份完整文字，內含唯一 HTTPS 連結並附 `openExternalBrowser=1`，供 LINE 與備忘錄接收；canonical URL 維持不帶 query。
-Firebase project/site：`bringapethome`。App Store：`1536547532`。
+Firebase project/site：`bringapethome`。App Store：`1630655937`。
 
 ## 2026-11-18 驗證紀錄
 
+- 上架前核對正確 App Store ID 為 `1630655937`，修正 Smart App Banner、下載頁與 404 頁；Hosting 4/4 通過並重新部署 exit 0，正式動物頁與 404 回 200 且連結正確，AASA 回 200 且 identity 正確。
+- `1.2.0 (build 14)` 於 2026-11-18 完成 Archive 與 App Store Connect 上傳（exit 0），已送 Apple 審查並設定審核通過自動發佈。封存建立於 16:46，不含之後 16:55–16:58 的首頁瀏覽改動；使用者明確選擇送 build 14。
 - Generic iOS build：exit 0；SwiftLint 135 個既有 warning、0 serious，本次無新增 warning。
 - Hosting：4/4 通過，Firebase 正式部署 exit 0。
 - 正式動物頁與 AASA 皆回 200、無轉址；AASA `Content-Type` 為 `application/json`，本地／正式／Apple CDN JSON 相符。
@@ -35,7 +37,7 @@ curl -i https://bringapethome.web.app/animal/443673
 curl -i https://app-site-association.cdn-apple.com/a/v1/bringapethome.web.app
 ```
 
-AASA 必須直接回 200、`Content-Type: application/json`，內容含 `J3XG5W7SR9.com.YiTing.BringAPetHome` 與 `/animal/*`。動物頁必須回 200，下載連結為 `https://apps.apple.com/app/id1536547532`。根目錄或無效 ID 不顯示開啟 App 按鈕；停用 JavaScript 仍可下載 App。
+AASA 必須直接回 200、`Content-Type: application/json`，內容含 `J3XG5W7SR9.com.YiTing.BringAPetHome` 與 `/animal/*`。動物頁必須回 200，下載連結為 `https://apps.apple.com/app/id1630655937`。根目錄或無效 ID 不顯示開啟 App 按鈕；停用 JavaScript 仍可下載 App。
 
 Team ID 與 bundle ID 已從專案設定與舊 archive 身分資料交叉檢查；本次新簽署成品已完成身分、entitlement 與 profile 核對，LINE／備忘錄實機關聯亦已通過。後續版本仍應依下列方式核對：在 Apple Developer 的 App Identifier 啟用 Associated Domains，使用包含該能力的 provisioning profile 簽署新版本。以 `codesign -d --entitlements :- /path/to/BringAPetHome.app` 核對新成品 `application-identifier` 與 AASA 相同，並含 `applinks:bringapethome.web.app`。若實際 App ID prefix 與 Team ID 不同，需修正 AASA 後重新部署。
 
