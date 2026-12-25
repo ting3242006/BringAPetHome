@@ -92,11 +92,42 @@ class UserFirebaseManager {
         try Auth.auth().signOut()
     }
 
+    struct DeletionRecovery {
+        let reload: (@escaping (Error?) -> Void) -> Void
+        let signOut: () throws -> Void
+
+        func confirmsMissingAccount(after error: NSError) async -> Bool {
+            if error.domain == AuthErrors.domain {
+                let code = AuthErrorCode(rawValue: error.code)
+                if code == .userNotFound { return true }
+                guard code == .networkError || code == .internalError else { return false }
+            } else if error.domain != NSURLErrorDomain {
+                return false
+            }
+
+            // reload 查詢伺服器。只有明確收到 userNotFound 才跳過還原。
+            let responses = AsyncStream<Bool> { continuation in
+                reload { error in
+                    let response = error as NSError?
+                    continuation.yield(response?.domain == AuthErrors.domain &&
+                        response?.code == AuthErrorCode.userNotFound.rawValue)
+                    continuation.finish()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { continuation.finish() }
+            }
+            return await responses.first(where: { _ in true }) == true
+        }
+    }
+
     @MainActor
     func deleteAccount() async -> AccountDeletionResult {
         guard let user = Auth.auth().currentUser else { return .failed }
         let document = dataBase.collection("User").document(user.uid)
-        return await deleteAccount(lastSignInDate: user.metadata.lastSignInDate, deleteDocument: {
+        let recovery = DeletionRecovery(reload: { user.reload(completion: $0) }, signOut: {
+            // reload 可能已登出，且不可登出另一個使用者。
+            if self.currentUserId == user.uid { try self.signOut() }
+        })
+        return await deleteAccount(lastSignInDate: user.metadata.lastSignInDate, recovery: recovery, deleteDocument: {
             try await self.removeUserDocument(document)
         }, deleteUser: {
             try await user.delete()
@@ -108,6 +139,7 @@ class UserFirebaseManager {
     @MainActor
     func deleteAccount(
         lastSignInDate: Date?,
+        recovery: DeletionRecovery,
         deleteDocument: () async throws -> [String: Any]?,
         deleteUser: () async throws -> Void,
         restoreDocument: ([String: Any]) async throws -> Void
@@ -129,6 +161,15 @@ class UserFirebaseManager {
             userData = nil
             return .deleted
         } catch let authError as NSError {
+            if await recovery.confirmsMissingAccount(after: authError) {
+                userData = nil
+                do {
+                    try recovery.signOut()
+                    return .deleted
+                } catch {
+                    return .failed
+                }
+            }
             if let backup {
                 do {
                     try await restoreDocument(backup)

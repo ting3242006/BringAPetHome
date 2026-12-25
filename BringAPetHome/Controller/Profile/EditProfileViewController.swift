@@ -18,6 +18,7 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
     @IBOutlet weak var privacyPolicyButton: UIButton!
 
     private var originalViewY: CGFloat = 0
+    private var deletionTask: UIBackgroundTaskIdentifier = .invalid
     var performDeletion: () async -> AccountDeletionResult = { await UserFirebaseManager.shared.deleteAccount() }
 
     override func viewDidLoad() {
@@ -165,17 +166,10 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
     }
     
     func deleteAccount() async {
-        guard deleteAccountButton.isEnabled else { return }
-        let window = view.window
-        deleteAccountButton.isEnabled = false
-        sendInfoButton.isEnabled = false
-        let result = await performDeletion()
-        deleteAccountButton.isEnabled = true
-        sendInfoButton.isEnabled = true
-
-        switch result {
+        guard deleteAccountButton.isEnabled, let window = view.window else { return }
+        switch await waitForDeletion(in: window) {
         case .deleted:
-            window?.rootViewController = storyboard?.instantiateViewController(withIdentifier: "MainTabBarController")
+            window.rootViewController = storyboard?.instantiateViewController(withIdentifier: "MainTabBarController")
         case .requiresRecentLogin:
             showDeletionFailure("請先登出再登入，然後重新刪除帳號。")
         case .failed:
@@ -185,9 +179,49 @@ class EditProfileViewController: UIViewController, UIImagePickerControllerDelega
         }
     }
 
+    private func waitForDeletion(in window: UIWindow) async -> AccountDeletionResult {
+        deletionTask = UIApplication.shared.beginBackgroundTask(withName: "DeleteAccount") { [weak self] in
+            self?.endDeletionTask()
+        }
+        window.endEditing(true)
+        let root = window.rootViewController?.view
+        let wasInteractive = root?.isUserInteractionEnabled ?? true
+        root?.isUserInteractionEnabled = false
+        deleteAccountButton.isEnabled = false
+
+        let spinner = UIActivityIndicatorView(style: .large)
+        spinner.frame = window.bounds
+        spinner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        spinner.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.65)
+        spinner.isUserInteractionEnabled = true
+        spinner.isAccessibilityElement = true
+        spinner.accessibilityViewIsModal = true
+        spinner.accessibilityLabel = "刪除中"
+        window.addSubview(spinner)
+        spinner.startAnimating()
+        defer {
+            spinner.removeFromSuperview()
+            root?.isUserInteractionEnabled = wasInteractive
+            deleteAccountButton.isEnabled = true
+            endDeletionTask()
+        }
+        return await performDeletion()
+    }
+
+    private func endDeletionTask() {
+        guard deletionTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(deletionTask)
+        deletionTask = .invalid
+    }
+
     private func showDeletionFailure(_ message: String) {
         let alert = UIAlertController(title: "帳號刪除失敗", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "確定", style: .default))
+        // 預檢可能在確認視窗收合前就失敗。
+        if let transition = presentedViewController?.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { [weak self] _ in
+               self?.present(alert, animated: true)
+           }) { return }
         present(alert, animated: true)
     }
 }
