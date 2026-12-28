@@ -93,7 +93,7 @@ h3 { font-size: 21px; line-height: 1.45; }
 .info h3::before { content: ""; width: 5px; height: 1em; border-radius: 4px; background: var(--accent); }
 dl { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 16px; }
 dl div { padding-block: 10px; border-bottom: 1px solid var(--line); }
-dt, .help, footer { color: var(--muted); font-size: 14px; }
+dt, footer { color: var(--muted); font-size: 14px; }
 dd { font-weight: 600; }
 #notes { margin-top: 18px; }
 #remark { white-space: pre-wrap; margin-top: 4px; }
