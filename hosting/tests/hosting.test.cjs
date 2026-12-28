@@ -28,16 +28,47 @@ test('fallback has a real App Store link without requiring JavaScript', () => {
   assert.match(html, /<h1>讓浪回家<\/h1>/);
 });
 
-function page(pathname, fetch, { now, legacy } = {}) {
+const bannerId = 'app-id=1630655937';
+const bannerFor = id => bannerId + ', app-argument=https://bringapethome.web.app/animal/' + id;
+
+test('the head provides one native banner and loads a fresh script before parsing the body', () => {
+  const html = read('hosting/public/index.html');
+  const head = html.split('</head>')[0];
+  assert.equal(html.match(/<meta\b[^>]*name="apple-itunes-app"/gi)?.length, 1);
+  assert.match(head, /<meta name="apple-itunes-app" content="app-id=1630655937">/);
+  assert.match(head, /<script src="\/animal-link\.js\?v=[\w.-]+"><\/script>/);
+  assert.ok(head.indexOf('apple-itunes-app') < head.indexOf('/animal-link.js'));
+});
+
+test('no custom scheme, obsolete prompt or automatic app navigation remains', () => {
+  const html = read('hosting/public/index.html');
+  const js = read('hosting/public/animal-link.js');
+  assert.doesNotMatch(html + js, /bringapethome:|open-app|在 App 中查看|已安裝卻無法開啟|http-equiv="refresh"/i);
+  assert.doesNotMatch(js, /window\.open\(|location\.(?:replace|assign)\(|location(?:\.href)?\s*=|\.click\(/);
+  assert.match(html, /<a [^>]*href="https:\/\/apps\.apple\.com\/app\/id1630655937">前往 App Store 下載<\/a>/);
+});
+
+function page(pathname, fetch, { now, legacy, parsing = false } = {}) {
   const elements = {};
   const focus = [];
-  for (const [, tag, id] of read('hosting/public/index.html').matchAll(/(<[^>]*\bid="([^"]+)"[^>]*>)/g)) {
+  const html = read('hosting/public/index.html');
+  const banner = { content: html.match(/name="apple-itunes-app" content="([^"]+)"/)[1] };
+  for (const [, tag, id] of html.matchAll(/(<[^>]*\bid="([^"]+)"[^>]*>)/g)) {
     elements[id] = { hidden: /\shidden\b/.test(tag), textContent: '', focus: () => focus.push(id) };
   }
-  let timeout;
+  let timeout, onParsed;
   const context = {
-    location: Object.freeze({ pathname }),
-    document: { getElementById: id => elements[id] },
+    location: Object.freeze({ pathname, origin: 'https://untrusted.example',
+      search: '?openExternalBrowser=1&snapshot=private&next=https://untrusted.example', hash: '#fragment' }),
+    document: {
+      readyState: parsing ? 'loading' : 'interactive',
+      querySelector: selector => selector === 'meta[name="apple-itunes-app"]' ? banner : null,
+      getElementById: id => elements[id],
+      addEventListener: (event, callback) => {
+        assert.equal(event, 'DOMContentLoaded');
+        onParsed = callback;
+      }
+    },
     fetch, URL, AbortController,
     setTimeout: callback => { timeout = callback; },
     clearTimeout: () => { timeout = undefined; }
@@ -48,27 +79,33 @@ function page(pathname, fetch, { now, legacy } = {}) {
   vm.createContext(context);
   if (legacy) vm.runInContext('delete Object.hasOwn; delete String.prototype.replaceAll;', context);
   const ready = vm.runInContext(read('hosting/public/animal-link.js'), context);
-  return { elements, ready, focus, expire: () => timeout() };
+  return { elements, ready, focus, banner, onParsed, expire: () => timeout() };
 }
 
-function render(pathname) {
-  return page(pathname, async () => ({ ok: true, json: async () => [] })).elements;
-}
-
-test('a valid animal path exposes only a manual Custom Scheme action', () => {
-  const elements = render('/animal/443673');
-  assert.equal(elements['open-app'].hidden, false);
-  assert.equal(elements['open-app'].href, 'bringapethome://animal/443673');
-  assert.match(elements['animal-reference'].textContent, /443673/);
+test('banner context is a canonical HTTPS URL before the body and API, with no untrusted input', async () => {
+  for (const id of ['443673', '1', '9223372036854775807']) {
+    let requests = 0;
+    const view = page('/animal/' + id, async () => {
+      requests++;
+      return response([]);
+    }, { parsing: true });
+    assert.equal(view.banner.content, bannerFor(id));
+    assert.equal(requests, 0);
+    await view.onParsed();
+    assert.equal(requests, 1);
+    assert.equal(view.elements['animal-reference'].textContent, '動物編號 ' + id);
+    assert.equal(view.banner.content, bannerFor(id));
+  }
 });
 
-test('invalid or overflowing animal paths cannot open the app', () => {
+test('invalid or overflowing animal paths leave only the static banner ID', () => {
   const invalid = ['/', '/animal/0', '/animal/-1', '/animal/+1', '/animal/123/', '/animal/123/extra',
-    '/animal/%31%32%33', '/animal/999999999999999999999999999', '/animal/<script>'];
+    '/animal/%31%32%33', '/animal/999999999999999999999999999', '/animal/<script>', '/animal/01',
+    '/animal/9223372036854775808', '/animal/1,app-id=999'];
   for (const pathname of invalid) {
-    const elements = render(pathname);
-    assert.equal(elements['open-app'].hidden, true, pathname);
-    assert.equal(elements['open-app'].href, undefined, pathname);
+    const view = page(pathname, async () => response([]), { parsing: true });
+    assert.equal(view.banner.content, bannerId, pathname);
+    assert.equal(view.elements['open-app'], undefined, pathname);
   }
 });
 
@@ -270,17 +307,18 @@ test('only retries move focus to the newly visible heading', async () => {
   }
 });
 
-test('network, HTTP and invalid payload failures allow retry and manual app opening', async () => {
+test('network, HTTP and invalid payload failures allow retry without changing the banner', async () => {
   for (const failure of [() => { throw Error('offline'); }, () => ({ ok: false }), () => response({})]) {
     let count = 0;
-    const { elements, ready } = page('/animal/443673', async () => count++ ? response([animal]) : failure());
+    const { elements, ready, banner } = page('/animal/443673', async () => count++ ? response([animal]) : failure());
     await ready;
     assert.equal(elements.retry?.hidden, false);
     assert.equal(elements.actions.hidden, false);
-    assert.equal(elements['open-app'].href, 'bringapethome://animal/443673');
+    assert.equal(banner.content, bannerFor(443673));
     await elements.retry.onclick();
     assert.equal(elements.profile.hidden, false);
     assert.equal(elements.retry.hidden, true);
+    assert.equal(banner.content, bannerFor(443673));
   }
 });
 
@@ -308,7 +346,8 @@ test('invalid URLs never fetch animal data or expose the profile', async () => {
     const view = page(path, () => requests++);
     await view.ready;
     assert.equal(view.elements.profile?.hidden, true);
-    assert.equal(view.elements['open-app'].hidden, true);
+    assert.equal(view.banner.content, bannerId);
+    assert.equal(view.elements.fallback.hidden, false);
   }
   assert.equal(requests, 0);
 });

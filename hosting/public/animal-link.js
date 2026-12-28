@@ -1,17 +1,11 @@
 (() => {
   const byId = id => document.getElementById(id);
   const match = /^\/animal\/([1-9][0-9]*)$/.exec(location.pathname);
-  const reference = byId('animal-reference');
-  if (!match || BigInt(match[1]) > 9223372036854775807n) {
-    reference.textContent = '請從朋友分享的完整動物連結開啟。';
-    return;
+  const animalId = match && BigInt(match[1]) <= 9223372036854775807n ? match[1] : null;
+  if (animalId) {
+    const banner = document.querySelector('meta[name="apple-itunes-app"]');
+    banner.content += `, app-argument=https://bringapethome.web.app/animal/${animalId}`;
   }
-
-  const animalId = match[1];
-  reference.textContent = `動物編號 ${animalId}`;
-  byId('fallback').hidden = true;
-  byId('open-app').href = `bringapethome://animal/${animalId}`;
-  byId('open-app').hidden = false;
 
   const text = value => typeof value === 'string' ? value.trim() : '';
   function show(id, value) {
@@ -156,6 +150,21 @@
     }
   }
 
-  byId('retry').onclick = () => load(true);
-  return load();
+  function initialize() {
+    const reference = byId('animal-reference');
+    if (!animalId) {
+      reference.textContent = '請從朋友分享的完整動物連結開啟。';
+      return;
+    }
+    reference.textContent = `動物編號 ${animalId}`;
+    byId('fallback').hidden = true;
+    byId('retry').onclick = () => load(true);
+    return load();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize, { once: true });
+  } else {
+    return initialize();
+  }
 })();
